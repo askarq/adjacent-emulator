@@ -1,32 +1,32 @@
 # adjacent-emulator
 
-Kafka stub that reads JSON messages from `TestTopicIn`, extracts `transaction_name`, routes them to `TestTopicOut` or `TestTopicRs`, and supports configurable delay. All routing rules can be changed at runtime without restart.
+Kafka-заглушка: читает JSON-сообщения из `TestTopicIn`, извлекает `transaction_name`, перекладывает в `TestTopicOut` или `TestTopicRs` и поддерживает настраиваемую задержку. Все правила маршрутизации меняются на лету без рестарта.
 
-| Port | 9094 (default, configurable via `server.port`) |
+| Порт | 9094 (по умолчанию, меняется через `server.port`) |
 
-## Message flow
+## Поток сообщений
 
 ```
-TestTopicIn ──→ consumer reads JSON ──→ resolve target topic by transaction_name ──→ produce to TestTopicOut or TestTopicRs
+TestTopicIn ──→ консьюмер читает JSON ──→ определяет целевой топик по transaction_name ──→ отправляет в TestTopicOut или TestTopicRs
                                                          │
-                                                         └── optional delay (delayMs)
+                                                         └── опциональная задержка (delayMs)
 ```
 
-## Routing logic
+## Логика маршрутизации
 
-1. Consumer reads JSON from `TestTopicIn`
-2. Extracts `transaction_name` from the JSON body
-3. Resolves target topic:
-   - `transaction_name` in `rsTransactions` → `TestTopicRs`
-   - `transaction_name` in `outTransactions` → `TestTopicOut`
-   - Otherwise → `defaultTopic`
-4. If `delayMs > 0`, message is produced after the delay
+1. Консьюмер читает JSON из `TestTopicIn`
+2. Извлекает `transaction_name` из тела сообщения
+3. Определяет целевой топик:
+   - `transaction_name` есть в `rsTransactions` → `TestTopicRs`
+   - `transaction_name` есть в `outTransactions` → `TestTopicOut`
+   - Иначе → `defaultTopic`
+4. Если `delayMs > 0`, сообщение отправляется после задержки
 
-## Configuration (application.properties)
+## Конфигурация (application.properties)
 
-### Kafka topics
+### Kafka-топики
 
-| Property | Default |
+| Свойство | По умолчанию |
 |---|---|
 | `app.kafka.topic-in` | `TestTopicIn` |
 | `app.kafka.topic-out` | `TestTopicOut` |
@@ -34,28 +34,28 @@ TestTopicIn ──→ consumer reads JSON ──→ resolve target topic by tran
 | `spring.kafka.bootstrap-servers` | `141.8.198.162:9092` |
 | `spring.kafka.consumer.group-id` | `adjacent-emulator-group` |
 
-### Routing defaults
+### Правила маршрутизации (по умолчанию)
 
-| Property | Default |
+| Свойство | По умолчанию |
 |---|---|
-| `app.routing.out-transactions` | _(empty)_ |
+| `app.routing.out-transactions` | _(пусто)_ |
 | `app.routing.rs-transactions` | `prepared,error,execute` |
 | `app.routing.default-topic` | `TestTopicRs` |
 | `app.routing.delay-ms` | `0` |
 
-Transaction names are comma-separated.
+Имена транзакций указываются через запятую.
 
-## REST API — change routing at runtime (no restart needed)
+## REST API — изменение маршрутизации на лету (без рестарта)
 
 ### GET `/api/routing`
 
-Returns current routing configuration.
+Возвращает текущие настройки маршрутизации.
 
 ```bash
 curl -s http://localhost:9094/api/routing | jq
 ```
 
-Response:
+Ответ:
 ```json
 {
   "outTransactions": "",
@@ -67,38 +67,38 @@ Response:
 
 ### POST `/api/routing`
 
-Update routing rules on the fly. Send only the fields you want to change — omitted fields keep their current values.
+Изменение правил маршрутизации без рестарта. Можно передать только те поля, которые нужно изменить — остальные сохранят текущие значения.
 
 ```bash
-# Add a transaction to rsTransactions and set delay
+# Добавить транзакцию в rsTransactions и задать задержку
 curl -X POST http://localhost:9094/api/routing \
   -H 'Content-Type: application/json' \
   -d '{"rsTransactions":"prepared,error,execute,reversal","delayMs":300}'
 
-# Change default topic only
+# Сменить только defaultTopic
 curl -X POST http://localhost:9094/api/routing \
   -H 'Content-Type: application/json' \
   -d '{"defaultTopic":"TestTopicOut"}'
 
-# Change delay only
+# Изменить только задержку
 curl -X POST http://localhost:9094/api/routing \
   -H 'Content-Type: application/json' \
   -d '{"delayMs":1000}'
 
-# Full reset
+# Полный сброс всех настроек
 curl -X POST http://localhost:9094/api/routing \
   -H 'Content-Type: application/json' \
   -d '{"outTransactions":"payment,refund","rsTransactions":"reversal","defaultTopic":"TestTopicRs","delayMs":500}'
 ```
 
-## Build & Run
+## Сборка и запуск
 
 ```bash
 ./mvnw clean package -DskipTests
 java -jar target/adjacent-emulator-0.0.1-SNAPSHOT.jar
 ```
 
-Override settings at startup:
+Переопределение настроек при запуске:
 
 ```bash
 java -jar target/adjacent-emulator-0.0.1-SNAPSHOT.jar \
@@ -108,9 +108,9 @@ java -jar target/adjacent-emulator-0.0.1-SNAPSHOT.jar \
   --app.routing.delay-ms=1000
 ```
 
-## Health & Metrics
+## Health и метрики
 
-| Endpoint | Description |
+| Эндпоинт | Описание |
 |---|---|
-| `GET /actuator/health` | Health check |
-| `GET /actuator/prometheus` | Prometheus metrics |
+| `GET /actuator/health` | Проверка здоровья |
+| `GET /actuator/prometheus` | Prometheus-метрики |
